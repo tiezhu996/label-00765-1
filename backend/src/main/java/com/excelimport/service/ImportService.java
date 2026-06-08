@@ -6,6 +6,7 @@ import com.excelimport.common.BusinessException;
 import com.excelimport.common.enums.TaskStatus;
 import com.excelimport.dto.ImportProgressDTO;
 import com.excelimport.dto.ImportRequestDTO;
+import com.excelimport.dto.TaskStatsDTO;
 import com.excelimport.entity.DbConnection;
 import com.excelimport.entity.ImportTask;
 import com.excelimport.mapper.ImportTaskMapper;
@@ -15,6 +16,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 导入任务管理：负责任务的创建、查询、重试等管理操作
@@ -106,5 +110,31 @@ public class ImportService {
         logService.info(taskId, "任务重试");
         executorService.executeImport(taskId);
         return task;
+    }
+
+    public TaskStatsDTO getTaskStats() {
+        TaskStatsDTO stats = new TaskStatsDTO();
+
+        Map<String, Long> statusCounts = new LinkedHashMap<>();
+        for (TaskStatus ts : TaskStatus.values()) {
+            LambdaQueryWrapper<ImportTask> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(ImportTask::getStatus, ts.name());
+            statusCounts.put(ts.name(), taskMapper.selectCount(wrapper));
+        }
+        stats.setStatusCounts(statusCounts);
+
+        Long totalTasks = statusCounts.values().stream().mapToLong(Long::longValue).sum();
+        stats.setTotalTasks(totalTasks);
+
+        LambdaQueryWrapper<ImportTask> completedWrapper = new LambdaQueryWrapper<>();
+        completedWrapper.eq(ImportTask::getStatus, TaskStatus.COMPLETED.name());
+        completedWrapper.select(ImportTask::getImportedRows);
+        List<ImportTask> completedTasks = taskMapper.selectList(completedWrapper);
+        long totalImportedRows = completedTasks.stream()
+                .mapToLong(t -> t.getImportedRows() != null ? t.getImportedRows() : 0L)
+                .sum();
+        stats.setTotalImportedRows(totalImportedRows);
+
+        return stats;
     }
 }
