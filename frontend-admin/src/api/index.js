@@ -69,6 +69,7 @@ export const importApi = {
   getProgress: (taskId) => api.get(`/import/progress/${taskId}`),
   listTasks: (page = 1, size = 20, status) =>
     api.get('/import/tasks', { params: { page, size, status } }),
+  taskStats: () => api.get('/import/tasks/stats'),
   getTask: (taskId) => api.get(`/import/tasks/${taskId}`),
   retry: (taskId) => api.post(`/import/retry/${taskId}`),
 }

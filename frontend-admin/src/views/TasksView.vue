@@ -1,5 +1,41 @@
 <template>
   <div class="tasks-view">
+    <div v-if="stats" class="card stats-panel">
+      <div class="card-title">
+        <span>任务统计</span>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-num">{{ stats.total || 0 }}</div>
+          <div class="stat-label">任务总数</div>
+        </div>
+        <div class="stat-card pending">
+          <div class="stat-num">{{ statusCount('PENDING') }}</div>
+          <div class="stat-label">等待中</div>
+        </div>
+        <div class="stat-card running">
+          <div class="stat-num">{{ statusCount('RUNNING') }}</div>
+          <div class="stat-label">导入中</div>
+        </div>
+        <div class="stat-card completed">
+          <div class="stat-num">{{ statusCount('COMPLETED') }}</div>
+          <div class="stat-label">已完成</div>
+        </div>
+        <div class="stat-card failed">
+          <div class="stat-num">{{ statusCount('FAILED') }}</div>
+          <div class="stat-label">失败</div>
+        </div>
+        <div class="stat-card cancelled">
+          <div class="stat-num">{{ statusCount('CANCELLED') }}</div>
+          <div class="stat-label">已取消</div>
+        </div>
+        <div class="stat-card imported">
+          <div class="stat-num">{{ stats.importedRowsTotal || 0 }}</div>
+          <div class="stat-label">成功导入总行数</div>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title">
         <span>导入任务列表</span>
@@ -96,6 +132,7 @@ const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
 const statusFilter = ref('')
+const stats = ref(null)
 
 async function loadTasks() {
   loading.value = true
@@ -103,9 +140,23 @@ async function loadTasks() {
     const res = await importApi.listTasks(page.value, pageSize.value, statusFilter.value || undefined)
     tasks.value = res.data.records
     total.value = res.data.total
+    await loadStats()
   } finally {
     loading.value = false
   }
+}
+
+async function loadStats() {
+  try {
+    const res = await importApi.taskStats()
+    stats.value = res.data
+  } catch (e) {
+    // 统计失败不影响列表展示
+  }
+}
+
+function statusCount(key) {
+  return stats.value?.statusCounts?.[key] || 0
 }
 
 async function cancelTask(id) {
@@ -141,6 +192,49 @@ onMounted(loadTasks)
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 16px;
+
+    .stat-card {
+      text-align: center;
+      padding: 16px;
+      border-radius: 8px;
+      background: #f5f7fa;
+
+      .stat-num {
+        font-size: 24px;
+        font-weight: 700;
+        color: #303133;
+      }
+      .stat-label {
+        font-size: 12px;
+        color: #909399;
+        margin-top: 4px;
+      }
+
+      &.pending { background: #f4f4f5; .stat-num { color: #909399; } }
+      &.running { background: #ecf5ff; .stat-num { color: #409eff; } }
+      &.completed { background: #f0f9eb; .stat-num { color: #67c23a; } }
+      &.failed { background: #fef0f0; .stat-num { color: #f56c6c; } }
+      &.cancelled { background: #fdf6ec; .stat-num { color: #e6a23c; } }
+      &.imported { background: #f0f9eb; .stat-num { color: #67c23a; } }
+    }
+  }
+}
+
+@media screen and (max-width: 1024px) {
+  .tasks-view .stats-row {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .tasks-view .stats-row {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>

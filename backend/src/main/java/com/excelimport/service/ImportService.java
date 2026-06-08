@@ -14,7 +14,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 导入任务管理：负责任务的创建、查询、重试等管理操作
@@ -82,6 +84,32 @@ public class ImportService {
         }
         wrapper.orderByDesc(ImportTask::getCreatedAt);
         return taskMapper.selectPage(new Page<>(page, size), wrapper);
+    }
+
+    /**
+     * 任务汇总统计：各状态任务数量、总任务数及成功导入的总行数。
+     */
+    public Map<String, Object> getTaskStats() {
+        List<ImportTask> all = taskMapper.selectList(null);
+        Map<String, Long> statusCounts = new HashMap<>();
+        for (TaskStatus s : TaskStatus.values()) {
+            statusCounts.put(s.name(), 0L);
+        }
+        long importedRowsTotal = 0L;
+        for (ImportTask t : all) {
+            String s = t.getStatus();
+            if (s != null) {
+                statusCounts.merge(s, 1L, Long::sum);
+            }
+            if (TaskStatus.COMPLETED.name().equals(s) && t.getImportedRows() != null) {
+                importedRowsTotal += t.getImportedRows();
+            }
+        }
+        Map<String, Object> result = new HashMap<>();
+        result.put("total", (long) all.size());
+        result.put("statusCounts", statusCounts);
+        result.put("importedRowsTotal", importedRowsTotal);
+        return result;
     }
 
     public ImportTask getTask(Long taskId) {
