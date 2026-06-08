@@ -1,5 +1,39 @@
 <template>
   <div class="tasks-view">
+    <div class="card stats-card">
+      <div class="card-title">任务统计概览</div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-label">总任务数</div>
+          <div class="stat-value total">{{ stats.totalTasks || 0 }}</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">等待中</div>
+          <div class="stat-value pending">{{ stats.pendingTasks || 0 }}</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">导入中</div>
+          <div class="stat-value running">{{ stats.runningTasks || 0 }}</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">已完成</div>
+          <div class="stat-value completed">{{ stats.completedTasks || 0 }}</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">失败</div>
+          <div class="stat-value failed">{{ stats.failedTasks || 0 }}</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">已取消</div>
+          <div class="stat-value cancelled">{{ stats.cancelledTasks || 0 }}</div>
+        </div>
+        <div class="stat-item stat-item-highlight">
+          <div class="stat-label">成功导入总行数</div>
+          <div class="stat-value imported">{{ formatNumber(stats.totalImportedRows || 0) }}</div>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title">
         <span>导入任务列表</span>
@@ -96,6 +130,16 @@ const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
 const statusFilter = ref('')
+const stats = ref({})
+
+async function loadStats() {
+  try {
+    const res = await importApi.getStats()
+    stats.value = res.data
+  } catch (e) {
+    console.error('加载统计数据失败', e)
+  }
+}
 
 async function loadTasks() {
   loading.value = true
@@ -108,16 +152,29 @@ async function loadTasks() {
   }
 }
 
+function formatNumber(num) {
+  if (num >= 10000) {
+    return (num / 10000).toFixed(1) + '万'
+  }
+  return num.toLocaleString()
+}
+
 async function cancelTask(id) {
   await importApi.cancel(id)
   ElMessage.info('取消请求已发送')
-  setTimeout(loadTasks, 1000)
+  setTimeout(() => {
+    loadTasks()
+    loadStats()
+  }, 1000)
 }
 
 async function retryTask(id) {
   await importApi.retry(id)
   ElMessage.success('重试已启动')
-  setTimeout(loadTasks, 1000)
+  setTimeout(() => {
+    loadTasks()
+    loadStats()
+  }, 1000)
 }
 
 function viewLogs(taskId) {
@@ -132,7 +189,10 @@ function statusLabel(s) {
   return { PENDING: '等待中', RUNNING: '导入中', COMPLETED: '已完成', FAILED: '失败', CANCELLED: '已取消' }[s] || s
 }
 
-onMounted(loadTasks)
+onMounted(() => {
+  loadStats()
+  loadTasks()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -141,6 +201,92 @@ onMounted(loadTasks)
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+
+  .stats-card {
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 16px;
+    }
+
+    .stat-item {
+      padding: 16px;
+      border-radius: 8px;
+      background-color: #f5f7fa;
+      text-align: center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      }
+
+      &-highlight {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        
+        .stat-label {
+          color: rgba(255, 255, 255, 0.85);
+        }
+
+        .stat-value {
+          color: #fff;
+        }
+      }
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: #909399;
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.2;
+
+      &.total {
+        color: #303133;
+      }
+
+      &.pending {
+        color: #909399;
+      }
+
+      &.running {
+        color: #409eff;
+      }
+
+      &.completed {
+        color: #67c23a;
+      }
+
+      &.failed {
+        color: #f56c6c;
+      }
+
+      &.cancelled {
+        color: #e6a23c;
+      }
+
+      &.imported {
+        font-size: 32px;
+      }
+    }
+  }
+}
+
+// 响应式
+@media screen and (max-width: 1200px) {
+  .tasks-view .stats-card .stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .tasks-view .stats-card .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>
