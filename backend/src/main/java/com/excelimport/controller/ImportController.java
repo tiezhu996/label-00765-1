@@ -10,6 +10,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/import")
 @RequiredArgsConstructor
@@ -38,6 +40,11 @@ public class ImportController {
                                                @RequestParam(defaultValue = "20") int size,
                                                @RequestParam(required = false) String status) {
         return Result.ok(importService.listTasks(page, size, status));
+    }
+
+    @GetMapping("/tasks/stats")
+    public Result<Map<String, Object>> getTaskStats() {
+        return Result.ok(importService.getTaskStats());
     }
 
     @GetMapping("/tasks/{taskId}")
