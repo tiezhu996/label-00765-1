@@ -1,5 +1,49 @@
 <template>
   <div class="tasks-view">
+    <div class="card stats-panel">
+      <div class="card-title">任务统计</div>
+      <div class="stats-row">
+        <div class="stat-item">
+          <div class="stat-value">{{ stats.totalTasks }}</div>
+          <div class="stat-label">任务总数</div>
+        </div>
+        <div class="stat-item stat-pending">
+          <div class="stat-value">{{ stats.statusCounts.PENDING || 0 }}</div>
+          <div class="stat-label">
+            <el-tag type="info" size="small">等待中</el-tag>
+          </div>
+        </div>
+        <div class="stat-item stat-running">
+          <div class="stat-value">{{ stats.statusCounts.RUNNING || 0 }}</div>
+          <div class="stat-label">
+            <el-tag size="small">导入中</el-tag>
+          </div>
+        </div>
+        <div class="stat-item stat-completed">
+          <div class="stat-value">{{ stats.statusCounts.COMPLETED || 0 }}</div>
+          <div class="stat-label">
+            <el-tag type="success" size="small">已完成</el-tag>
+          </div>
+        </div>
+        <div class="stat-item stat-failed">
+          <div class="stat-value">{{ stats.statusCounts.FAILED || 0 }}</div>
+          <div class="stat-label">
+            <el-tag type="danger" size="small">失败</el-tag>
+          </div>
+        </div>
+        <div class="stat-item stat-cancelled">
+          <div class="stat-value">{{ stats.statusCounts.CANCELLED || 0 }}</div>
+          <div class="stat-label">
+            <el-tag type="warning" size="small">已取消</el-tag>
+          </div>
+        </div>
+        <div class="stat-item stat-imported">
+          <div class="stat-value">{{ formatNumber(stats.totalImportedRows) }}</div>
+          <div class="stat-label">成功导入总行数</div>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title">
         <span>导入任务列表</span>
@@ -97,6 +141,21 @@ const pageSize = ref(20)
 const total = ref(0)
 const statusFilter = ref('')
 
+const stats = ref({
+  statusCounts: {},
+  totalImportedRows: 0,
+  totalTasks: 0,
+})
+
+async function loadStats() {
+  try {
+    const res = await importApi.getTaskStats()
+    stats.value = res.data
+  } catch {
+    // ignore stats load failure
+  }
+}
+
 async function loadTasks() {
   loading.value = true
   try {
@@ -111,13 +170,13 @@ async function loadTasks() {
 async function cancelTask(id) {
   await importApi.cancel(id)
   ElMessage.info('取消请求已发送')
-  setTimeout(loadTasks, 1000)
+  setTimeout(() => { loadTasks(); loadStats() }, 1000)
 }
 
 async function retryTask(id) {
   await importApi.retry(id)
   ElMessage.success('重试已启动')
-  setTimeout(loadTasks, 1000)
+  setTimeout(() => { loadTasks(); loadStats() }, 1000)
 }
 
 function viewLogs(taskId) {
@@ -132,7 +191,15 @@ function statusLabel(s) {
   return { PENDING: '等待中', RUNNING: '导入中', COMPLETED: '已完成', FAILED: '失败', CANCELLED: '已取消' }[s] || s
 }
 
-onMounted(loadTasks)
+function formatNumber(n) {
+  if (n == null) return '0'
+  return n.toLocaleString()
+}
+
+onMounted(() => {
+  loadStats()
+  loadTasks()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -141,6 +208,76 @@ onMounted(loadTasks)
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+}
+
+.stats-panel {
+  .card-title {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 12px;
+  }
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 16px;
+}
+
+.stat-item {
+  text-align: center;
+  padding: 16px 8px;
+  border-radius: 8px;
+  background: #F5F7FA;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #303133;
+}
+
+.stat-label {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #909399;
+}
+
+.stat-pending .stat-value { color: #909399; }
+.stat-running .stat-value { color: #409EFF; }
+.stat-completed .stat-value { color: #67C23A; }
+.stat-failed .stat-value { color: #F56C6C; }
+.stat-cancelled .stat-value { color: #E6A23C; }
+.stat-imported .stat-value { color: #67C23A; }
+
+@media screen and (max-width: 1024px) {
+  .stats-row {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .stat-value {
+    font-size: 22px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .stats-row {
+    grid-template-columns: 1fr;
   }
 }
 </style>
