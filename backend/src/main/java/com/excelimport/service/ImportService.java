@@ -6,6 +6,7 @@ import com.excelimport.common.BusinessException;
 import com.excelimport.common.enums.TaskStatus;
 import com.excelimport.dto.ImportProgressDTO;
 import com.excelimport.dto.ImportRequestDTO;
+import com.excelimport.dto.TaskStatsDTO;
 import com.excelimport.entity.DbConnection;
 import com.excelimport.entity.ImportTask;
 import com.excelimport.mapper.ImportTaskMapper;
@@ -106,5 +107,47 @@ public class ImportService {
         logService.info(taskId, "任务重试");
         executorService.executeImport(taskId);
         return task;
+    }
+
+    public TaskStatsDTO getTaskStats() {
+        TaskStatsDTO stats = new TaskStatsDTO();
+
+        LambdaQueryWrapper<ImportTask> totalWrapper = new LambdaQueryWrapper<>();
+        stats.setTotalTasks(taskMapper.selectCount(totalWrapper));
+
+        LambdaQueryWrapper<ImportTask> pendingWrapper = new LambdaQueryWrapper<>();
+        pendingWrapper.eq(ImportTask::getStatus, TaskStatus.PENDING.name());
+        stats.setPendingTasks(taskMapper.selectCount(pendingWrapper));
+
+        LambdaQueryWrapper<ImportTask> runningWrapper = new LambdaQueryWrapper<>();
+        runningWrapper.eq(ImportTask::getStatus, TaskStatus.RUNNING.name());
+        stats.setRunningTasks(taskMapper.selectCount(runningWrapper));
+
+        LambdaQueryWrapper<ImportTask> completedWrapper = new LambdaQueryWrapper<>();
+        completedWrapper.eq(ImportTask::getStatus, TaskStatus.COMPLETED.name());
+        stats.setCompletedTasks(taskMapper.selectCount(completedWrapper));
+
+        LambdaQueryWrapper<ImportTask> failedWrapper = new LambdaQueryWrapper<>();
+        failedWrapper.eq(ImportTask::getStatus, TaskStatus.FAILED.name());
+        stats.setFailedTasks(taskMapper.selectCount(failedWrapper));
+
+        LambdaQueryWrapper<ImportTask> cancelledWrapper = new LambdaQueryWrapper<>();
+        cancelledWrapper.eq(ImportTask::getStatus, TaskStatus.CANCELLED.name());
+        stats.setCancelledTasks(taskMapper.selectCount(cancelledWrapper));
+
+        stats.setTotalImportedRows(0L);
+        LambdaQueryWrapper<ImportTask> completedTasksWrapper = new LambdaQueryWrapper<>();
+        completedTasksWrapper.eq(ImportTask::getStatus, TaskStatus.COMPLETED.name());
+        completedTasksWrapper.select(ImportTask::getImportedRows);
+        var completedTasks = taskMapper.selectList(completedTasksWrapper);
+        if (completedTasks != null) {
+            long total = completedTasks.stream()
+                    .filter(task -> task.getImportedRows() != null)
+                    .mapToLong(ImportTask::getImportedRows)
+                    .sum();
+            stats.setTotalImportedRows(total);
+        }
+
+        return stats;
     }
 }
