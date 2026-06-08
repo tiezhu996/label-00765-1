@@ -6,6 +6,7 @@ import com.excelimport.common.BusinessException;
 import com.excelimport.common.enums.TaskStatus;
 import com.excelimport.dto.ImportProgressDTO;
 import com.excelimport.dto.ImportRequestDTO;
+import com.excelimport.dto.TaskStatsDTO;
 import com.excelimport.entity.DbConnection;
 import com.excelimport.entity.ImportTask;
 import com.excelimport.mapper.ImportTaskMapper;
@@ -15,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 导入任务管理：负责任务的创建、查询、重试等管理操作
@@ -106,5 +108,37 @@ public class ImportService {
         logService.info(taskId, "任务重试");
         executorService.executeImport(taskId);
         return task;
+    }
+
+    public TaskStatsDTO getTaskStats() {
+        TaskStatsDTO stats = new TaskStatsDTO();
+
+        List<ImportTask> allTasks = taskMapper.selectList(null);
+        stats.setTotalTasks((long) allTasks.size());
+
+        long pending = 0, running = 0, completed = 0, failed = 0, cancelled = 0;
+        long totalImported = 0;
+
+        for (ImportTask task : allTasks) {
+            switch (TaskStatus.valueOf(task.getStatus())) {
+                case PENDING -> pending++;
+                case RUNNING -> running++;
+                case COMPLETED -> {
+                    completed++;
+                    totalImported += task.getImportedRows() != null ? task.getImportedRows() : 0L;
+                }
+                case FAILED -> failed++;
+                case CANCELLED -> cancelled++;
+            }
+        }
+
+        stats.setPendingCount(pending);
+        stats.setRunningCount(running);
+        stats.setCompletedCount(completed);
+        stats.setFailedCount(failed);
+        stats.setCancelledCount(cancelled);
+        stats.setTotalImportedRows(totalImported);
+
+        return stats;
     }
 }

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.excelimport.common.Result;
 import com.excelimport.dto.ImportProgressDTO;
 import com.excelimport.dto.ImportRequestDTO;
+import com.excelimport.dto.TaskStatsDTO;
 import com.excelimport.entity.ImportTask;
 import com.excelimport.service.ImportService;
 import jakarta.validation.Valid;
@@ -38,6 +39,11 @@ public class ImportController {
                                                @RequestParam(defaultValue = "20") int size,
                                                @RequestParam(required = false) String status) {
         return Result.ok(importService.listTasks(page, size, status));
+    }
+
+    @GetMapping("/tasks/stats")
+    public Result<TaskStatsDTO> getTaskStats() {
+        return Result.ok(importService.getTaskStats());
     }
 
     @GetMapping("/tasks/{taskId}")

@@ -1,5 +1,51 @@
 <template>
   <div class="tasks-view">
+    <div class="card stats-card">
+      <div class="card-title">
+        <span>任务统计</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-value stat-total">{{ stats.totalTasks || 0 }}</div>
+          <div class="stat-label">总任务数</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value stat-pending">{{ stats.pendingCount || 0 }}</div>
+          <div class="stat-label">
+            <el-tag type="info" size="small">等待中</el-tag>
+          </div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value stat-running">{{ stats.runningCount || 0 }}</div>
+          <div class="stat-label">
+            <el-tag size="small">导入中</el-tag>
+          </div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value stat-completed">{{ stats.completedCount || 0 }}</div>
+          <div class="stat-label">
+            <el-tag type="success" size="small">已完成</el-tag>
+          </div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value stat-failed">{{ stats.failedCount || 0 }}</div>
+          <div class="stat-label">
+            <el-tag type="danger" size="small">失败</el-tag>
+          </div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value stat-cancelled">{{ stats.cancelledCount || 0 }}</div>
+          <div class="stat-label">
+            <el-tag type="warning" size="small">已取消</el-tag>
+          </div>
+        </div>
+        <div class="stat-item stat-item--wide">
+          <div class="stat-value stat-imported">{{ formatNumber(stats.totalImportedRows || 0) }}</div>
+          <div class="stat-label">成功导入总行数</div>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title">
         <span>导入任务列表</span>
@@ -96,6 +142,24 @@ const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
 const statusFilter = ref('')
+const stats = ref({
+  totalTasks: 0,
+  pendingCount: 0,
+  runningCount: 0,
+  completedCount: 0,
+  failedCount: 0,
+  cancelledCount: 0,
+  totalImportedRows: 0,
+})
+
+async function loadStats() {
+  try {
+    const res = await importApi.getTaskStats()
+    stats.value = res.data
+  } catch (e) {
+    // stats are non-critical, silently ignore
+  }
+}
 
 async function loadTasks() {
   loading.value = true
@@ -106,6 +170,7 @@ async function loadTasks() {
   } finally {
     loading.value = false
   }
+  loadStats()
 }
 
 async function cancelTask(id) {
@@ -132,6 +197,13 @@ function statusLabel(s) {
   return { PENDING: '等待中', RUNNING: '导入中', COMPLETED: '已完成', FAILED: '失败', CANCELLED: '已取消' }[s] || s
 }
 
+function formatNumber(num) {
+  if (num >= 10000) {
+    return (num / 10000).toFixed(1).replace(/\.0$/, '') + '万'
+  }
+  return num.toLocaleString()
+}
+
 onMounted(loadTasks)
 </script>
 
@@ -141,6 +213,78 @@ onMounted(loadTasks)
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+}
+
+.stats-card {
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 16px;
+  }
+
+  .stat-item {
+    text-align: center;
+    padding: 16px 8px;
+    border-radius: 8px;
+    background: #F5F7FA;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    &--wide {
+      grid-column: span 1;
+    }
+  }
+
+  .stat-value {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+
+  .stat-label {
+    font-size: 13px;
+    color: #606266;
+    display: flex;
+    justify-content: center;
+  }
+
+  .stat-total { color: #303133; }
+  .stat-pending { color: #909399; }
+  .stat-running { color: #409EFF; }
+  .stat-completed { color: #67C23A; }
+  .stat-failed { color: #F56C6C; }
+  .stat-cancelled { color: #E6A23C; }
+  .stat-imported { color: #67C23A; }
+}
+
+@media screen and (max-width: 1024px) {
+  .stats-card .stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .stats-card .stats-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .stats-card .stat-item {
+    padding: 12px 4px;
+  }
+  .stats-card .stat-value {
+    font-size: 22px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .stats-card .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>
